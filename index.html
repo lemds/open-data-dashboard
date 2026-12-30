@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Data Dashboard</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+  canvas { width: 100%; border: 1px solid #ddd; border-radius: 8px; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<h1>Open Data Dashboard</h1>
+<p>Load any CSV with a label column and a numeric column (e.g. from IBGE or dados.gov.br).</p>
+<div class="row">
+  <input type="file" id="file" accept=".csv">
+  <button id="sample">Load sample data</button>
+</div>
+<canvas id="chart" width="860" height="420"></canvas>
+<p id="stats"></p>
+<script>
+const SAMPLE = `state,population_millions
+Sao Paulo,46.0
+Minas Gerais,21.4
+Rio de Janeiro,17.2
+Bahia,14.1
+Parana,11.4
+Rio Grande do Sul,10.9
+Pernambuco,9.1
+Ceara,8.8`;
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/).map(l => l.split(","));
+  const [header, ...rows] = lines;
+  const data = rows.map(r => ({ label: r[0], value: parseFloat(r[1]) })).filter(d => !isNaN(d.value));
+  return { header, data };
+}
+
+function draw({ header, data }) {
+  const c = document.getElementById("chart"), ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, c.width, c.height);
+  const pad = 50, w = c.width - pad * 2, h = c.height - pad * 2;
+  const max = Math.max(...data.map(d => d.value));
+  const bw = w / data.length;
+  ctx.font = "12px system-ui"; ctx.fillStyle = "#222";
+  ctx.fillText(header[1], pad, 20);
+  data.forEach((d, i) => {
+    const bh = (d.value / max) * h, x = pad + i * bw + 6, y = pad + h - bh;
+    ctx.fillStyle = "#3b82f6"; ctx.fillRect(x, y, bw - 12, bh);
+    ctx.fillStyle = "#222"; ctx.fillText(d.value, x, y - 4);
+    ctx.save(); ctx.translate(x + 4, pad + h + 12); ctx.rotate(Math.PI / 6);
+    ctx.fillText(d.label, 0, 0); ctx.restore();
+  });
+  const sum = data.reduce((s, d) => s + d.value, 0);
+  document.getElementById("stats").textContent =
+    `Rows: ${data.length} | Total: ${sum.toFixed(1)} | Average: ${(sum / data.length).toFixed(2)} | Max: ${max}`;
+}
+
+document.getElementById("sample").onclick = () => draw(parseCSV(SAMPLE));
+document.getElementById("file").onchange = async (e) => draw(parseCSV(await e.target.files[0].text()));
+draw(parseCSV(SAMPLE));
+</script>
+</body>
+</html>
